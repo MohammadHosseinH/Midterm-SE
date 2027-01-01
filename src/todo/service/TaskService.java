@@ -5,28 +5,28 @@ import todo.model.Task;
 import todo.model.TaskStatus;
 import todo.model.TodoList;
 import todo.model.User;
+import todo.repository.TaskRepository;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 public class TaskService {
 
     private final UserService userService;
     private final TodoListService listService;
-
-    private final Map<UUID, Task> tasks = new HashMap<>();
+    private final TaskRepository taskRepository;
 
     public TaskService(
             UserService userService,
-            TodoListService listService
+            TodoListService listService,
+            TaskRepository taskRepository
     ) {
         this.userService = userService;
         this.listService = listService;
+        this.taskRepository = taskRepository;
     }
 
     public boolean addTask(
@@ -51,8 +51,7 @@ public class TaskService {
                 dueDate
         );
 
-        tasks.put(task.getId(), task);
-        listService.registerTask(listId);
+        taskRepository.save(task);
 
         return true;
     }
@@ -63,15 +62,7 @@ public class TaskService {
             return new ArrayList<>();
         }
 
-        List<Task> result = new ArrayList<>();
-
-        for (Task task : tasks.values()) {
-            if (task.getListId().equals(listId)) {
-                result.add(task);
-            }
-        }
-
-        return result;
+        return taskRepository.findAllByListId(listId);
     }
 
     public boolean updateTask(
@@ -96,6 +87,7 @@ public class TaskService {
         }
 
         task.update(title.trim(), priority, dueDate);
+        taskRepository.save(task);
 
         return true;
     }
@@ -116,11 +108,7 @@ public class TaskService {
         }
 
         task.changeStatus(newStatus);
-
-        listService.updatePendingCount(
-                task.getListId(),
-                newStatus == TaskStatus.PENDING
-        );
+        taskRepository.save(task);
 
         return true;
     }
@@ -133,15 +121,7 @@ public class TaskService {
             return false;
         }
 
-        boolean wasPending =
-                task.getStatus() == TaskStatus.PENDING;
-
-        tasks.remove(taskId);
-
-        listService.unregisterTask(
-                task.getListId(),
-                wasPending
-        );
+        taskRepository.deleteById(taskId);
 
         return true;
     }
@@ -158,14 +138,7 @@ public class TaskService {
 
         List<Task> result = new ArrayList<>();
 
-        for (Task task : tasks.values()) {
-
-            TodoList list = listService.findList(task.getListId());
-
-            if (list == null
-                    || !list.getOwnerId().equals(currentUser.getId())) {
-                continue;
-            }
+        for (Task task : taskRepository.findAllByOwnerId(currentUser.getId())) {
 
             if (task.getStatus() == TaskStatus.PENDING
                     && task.getDueDate() != null
@@ -200,7 +173,8 @@ public class TaskService {
             return null;
         }
 
-        Task task = tasks.get(taskId);
+        Task task = taskRepository.findById(taskId)
+                .orElse(null);
 
         if (task == null) {
             return null;

@@ -2,14 +2,16 @@ package todo.service;
 
 import todo.model.PasswordHash;
 import todo.model.User;
-
-import java.util.HashMap;
-import java.util.Map;
+import todo.repository.UserRepository;
 
 public class UserService {
 
-    private final Map<String, User> users = new HashMap<>();
+    private final UserRepository userRepository;
     private User currentUser;
+
+    public UserService(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
 
     public boolean register(String username, String password) {
 
@@ -27,7 +29,7 @@ public class UserService {
             return false;
         }
 
-        if (users.containsKey(username)) {
+        if (userRepository.existsByUsername(username)) {
             return false;
         }
 
@@ -38,7 +40,7 @@ public class UserService {
                 new PasswordHash(hashedPassword)
         );
 
-        users.put(username, user);
+        userRepository.save(user);
 
         return true;
     }
@@ -51,7 +53,8 @@ public class UserService {
 
         username = username.trim();
 
-        User user = users.get(username);
+        User user = userRepository.findByUsername(username)
+                .orElse(null);
 
         if (user == null) {
             return false;

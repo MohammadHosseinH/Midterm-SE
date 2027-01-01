@@ -2,27 +2,27 @@ package todo.service;
 
 import todo.model.TodoList;
 import todo.model.User;
+import todo.repository.TaskRepository;
+import todo.repository.TodoListRepository;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 public class TodoListService {
 
     private final UserService userService;
+    private final TodoListRepository todoListRepository;
+    private final TaskRepository taskRepository;
 
-    private final Map<UUID, TodoList> lists = new HashMap<>();
-
-    // Number of all tasks in each list
-    private final Map<UUID, Integer> taskCounts = new HashMap<>();
-
-    // Number of pending tasks in each list
-    private final Map<UUID, Integer> pendingCounts = new HashMap<>();
-
-    public TodoListService(UserService userService) {
+    public TodoListService(
+            UserService userService,
+            TodoListRepository todoListRepository,
+            TaskRepository taskRepository
+    ) {
         this.userService = userService;
+        this.todoListRepository = todoListRepository;
+        this.taskRepository = taskRepository;
     }
 
     public boolean createList(String name) {
@@ -39,18 +39,14 @@ public class TodoListService {
             return false;
         }
 
-        for (TodoList list : lists.values()) {
-            if (list.getOwnerId().equals(currentUser.getId())
-                    && list.getName().equals(name)) {
-                return false;
-            }
+        if (todoListRepository.existsByOwnerIdAndName(
+                currentUser.getId(), name)) {
+            return false;
         }
 
         TodoList list = new TodoList(currentUser.getId(), name);
 
-        lists.put(list.getId(), list);
-        taskCounts.put(list.getId(), 0);
-        pendingCounts.put(list.getId(), 0);
+        todoListRepository.save(list);
 
         return true;
     }
@@ -63,15 +59,7 @@ public class TodoListService {
             return new ArrayList<>();
         }
 
-        List<TodoList> result = new ArrayList<>();
-
-        for (TodoList list : lists.values()) {
-            if (list.getOwnerId().equals(currentUser.getId())) {
-                result.add(list);
-            }
-        }
-
-        return result;
+        return todoListRepository.findAllByOwnerId(currentUser.getId());
     }
 
     public int getPendingTaskCount(UUID listId) {
@@ -80,7 +68,11 @@ public class TodoListService {
             return -1;
         }
 
-        return pendingCounts.get(listId);
+        return (int) taskRepository.findAllByListId(listId)
+                .stream()
+                .filter(task ->
+                        task.getStatus() == todo.model.TaskStatus.PENDING)
+                .count();
     }
 
     public boolean deleteList(UUID listId) {
@@ -89,13 +81,11 @@ public class TodoListService {
             return false;
         }
 
-        if (taskCounts.get(listId) > 0) {
+        if (taskRepository.countByListId(listId) > 0) {
             return false;
         }
 
-        lists.remove(listId);
-        taskCounts.remove(listId);
-        pendingCounts.remove(listId);
+        todoListRepository.deleteById(listId);
 
         return true;
     }
@@ -108,7 +98,8 @@ public class TodoListService {
             return false;
         }
 
-        TodoList list = lists.get(listId);
+        TodoList list = todoListRepository.findById(listId)
+                .orElse(null);
 
         return list != null
                 && list.getOwnerId().equals(currentUser.getId());
@@ -120,48 +111,8 @@ public class TodoListService {
             return null;
         }
 
-        return lists.get(listId);
-    }
-
-    // These methods will be used by TaskService.
-
-    public void registerTask(UUID listId) {
-
-        taskCounts.put(
-                listId,
-                taskCounts.get(listId) + 1
-        );
-
-        pendingCounts.put(
-                listId,
-                pendingCounts.get(listId) + 1
-        );
-    }
-
-    public void unregisterTask(UUID listId, boolean wasPending) {
-
-        taskCounts.put(
-                listId,
-                taskCounts.get(listId) - 1
-        );
-
-        if (wasPending) {
-            pendingCounts.put(
-                    listId,
-                    pendingCounts.get(listId) - 1
-            );
-        }
-    }
-
-    public void updatePendingCount(UUID listId, boolean isNowPending) {
-
-        int currentCount = pendingCounts.get(listId);
-
-        if (isNowPending) {
-            pendingCounts.put(listId, currentCount + 1);
-        } else {
-            pendingCounts.put(listId, currentCount - 1);
-        }
+        return todoListRepository.findById(listId)
+                .orElse(null);
     }
 
 
@@ -171,6 +122,6 @@ public class TodoListService {
             return -1;
         }
 
-        return taskCounts.get(listId);
+        return taskRepository.countByListId(listId);
     }
 }

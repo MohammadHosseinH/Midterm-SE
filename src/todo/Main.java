@@ -1,6 +1,8 @@
-
 package todo;
 
+import todo.repository.memory.InMemoryTaskRepository;
+import todo.repository.memory.InMemoryTodoListRepository;
+import todo.repository.memory.InMemoryUserRepository;
 import todo.service.TaskService;
 import todo.service.TodoListService;
 import todo.service.UserService;
@@ -10,18 +12,36 @@ public class Main {
 
     public static void main(String[] args) {
 
-        UserService userService = new UserService();
+        InMemoryUserRepository userRepository =
+                new InMemoryUserRepository();
 
-        TodoListService listService =
-                new TodoListService(userService);
+        InMemoryTodoListRepository todoListRepository =
+                new InMemoryTodoListRepository();
+
+        InMemoryTaskRepository taskRepository =
+                new InMemoryTaskRepository(todoListRepository);
+
+        UserService userService =
+                new UserService(userRepository);
+
+        TodoListService todoListService =
+                new TodoListService(
+                        userService,
+                        todoListRepository,
+                        taskRepository
+                );
 
         TaskService taskService =
-                new TaskService(userService, listService);
+                new TaskService(
+                        userService,
+                        todoListService,
+                        taskRepository
+                );
 
         ConsoleUI consoleUI =
                 new ConsoleUI(
                         userService,
-                        listService,
+                        todoListService,
                         taskService
                 );
 
