@@ -343,8 +343,10 @@ public class ConsoleUI {
         for (Task task : tasks) {
             TodoList list = taskService.getTaskList(task.getId());
 
-            System.out.println("\nList: " + list.getName());
-            printTask(task);
+            if (list != null) {
+                System.out.println("\nList: " + list.getName());
+                printTask(task);
+            }
         }
     }
 
