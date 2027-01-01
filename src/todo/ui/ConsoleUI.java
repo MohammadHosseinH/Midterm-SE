@@ -175,12 +175,20 @@ public class ConsoleUI {
             return;
         }
 
+        if (!listService.isOwnedList(listId)) {
+            System.out.println("Item not found.");
+            return;
+        }
+
+        if (listService.getTaskCount(listId) > 0) {
+            System.out.println(
+                    "Cannot delete this list because it contains tasks."
+            );
+            return;
+        }
+
         if (listService.deleteList(listId)) {
             System.out.println("List deleted successfully.");
-        } else {
-            System.out.println(
-                    "Could not delete list. It may not exist or may not be empty."
-            );
         }
     }
 
@@ -396,13 +404,20 @@ public class ConsoleUI {
         }
 
         try {
-            return LocalDate.parse(value);
+            LocalDate date = LocalDate.parse(value);
+
+            if (date.isBefore(LocalDate.now())) {
+                System.out.println("Due date cannot be before today.");
+                return INVALID_DATE;
+            }
+
+            return date;
+
         } catch (DateTimeParseException e) {
-            System.out.println("Invalid date format.");
+            System.out.println("Invalid date.");
             return INVALID_DATE;
         }
     }
-
     private static final LocalDate INVALID_DATE =
             LocalDate.of(1, 1, 1);
 }

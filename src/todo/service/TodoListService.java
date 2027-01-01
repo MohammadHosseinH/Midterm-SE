@@ -163,4 +163,14 @@ public class TodoListService {
             pendingCounts.put(listId, currentCount - 1);
         }
     }
+
+
+    public int getTaskCount(UUID listId) {
+
+        if (!isOwnedList(listId)) {
+            return -1;
+        }
+
+        return taskCounts.get(listId);
+    }
 }
