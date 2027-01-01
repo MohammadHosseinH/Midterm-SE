@@ -1,6 +1,10 @@
+
 package todo;
 
+import todo.service.TaskService;
+import todo.service.TodoListService;
 import todo.service.UserService;
+import todo.ui.ConsoleUI;
 
 public class Main {
 
@@ -8,25 +12,19 @@ public class Main {
 
         UserService userService = new UserService();
 
-        System.out.println("Register:");
-        System.out.println(
-                userService.register("student", "12345678")
-        );
+        TodoListService listService =
+                new TodoListService(userService);
 
-        System.out.println("Login:");
-        System.out.println(
-                userService.login("student", "12345678")
-        );
+        TaskService taskService =
+                new TaskService(userService, listService);
 
-        System.out.println("Current user:");
-        System.out.println(
-                userService.getCurrentUser().getUsername()
-        );
+        ConsoleUI consoleUI =
+                new ConsoleUI(
+                        userService,
+                        listService,
+                        taskService
+                );
 
-        System.out.println("Logout:");
-        userService.logout();
-
-        System.out.println("Logged in:");
-        System.out.println(userService.isLoggedIn());
+        consoleUI.start();
     }
 }
